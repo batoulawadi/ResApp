@@ -27,6 +27,13 @@ function captcha() {
   q('DELETE FROM captchas WHERE id=?', [v('captcha_id')]); // single use
   if (!$r || (int)v('captcha') !== (int)$r['answer']) fail('Wrong CAPTCHA');
 }
+// ersel email 3an tari2 Google Apps Script (men Gmail)
+function send_mail($to, $text) {
+  $ctx = stream_context_create(['http' => ['method' => 'POST',
+    'header' => 'Content-Type: application/x-www-form-urlencoded',
+    'content' => http_build_query(['key' => getenv('MAIL_KEY'), 'to' => $to, 'text' => $text])]]);
+  return trim((string)@file_get_contents(getenv('MAIL_URL'), false, $ctx)) === 'ok';
+}
 const SLOT = 'SELECT s.id,s.start_at,s.end_at,s.subject_id,s.room_id,j.name subject,t.name tutor,
   m.name room,m.capacity,(SELECT COUNT(*) FROM reservations r WHERE r.slot_id=s.id) booked
   FROM slots s JOIN subjects j ON j.id=s.subject_id JOIN users t ON t.id=s.tutor_id
@@ -43,7 +50,7 @@ case 'send_code':
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Invalid email');
   $code = (string)random_int(100000, 999999);
   q('REPLACE INTO email_codes VALUES(?,?,0,?)', [$email, $code, now(600)]);
-  if (!mail($email, 'Your code', "Code: $code")) fail('Email could not be sent');
+  if (!send_mail($email, "Code: $code")) fail('Email could not be sent');
   out(true);
 
 case 'register':
